@@ -99,10 +99,10 @@ class Config(BaseModel):
     # quota cost of a council run is predictable. Edit config.yaml to change it.
     providers: dict[str, ProviderConfig] = Field(
         default_factory=lambda: {
-            "claude": ProviderConfig(model="sonnet", effort="medium"),
-            "codex": ProviderConfig(model="gpt-5.6-terra", effort="medium"),
+            "claude": ProviderConfig(model="claude-sonnet-5-5", effort="medium"),
+            "codex": ProviderConfig(model="gpt-6.1-terra", effort="medium"),
             # agy encodes the effort tier in the model id.
-            "agy": ProviderConfig(model="gemini-3.8-flash-medium"),
+            "agy": ProviderConfig(model="gemini-4-argon-medium"),
         }
     )
 
