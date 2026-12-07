@@ -13,7 +13,8 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
-    "sqlalchemy>=2.0",
+    # SQLAlchemy 2.1 ships greenlet (needed by its asyncio engine) only through this extra.
+    "sqlalchemy[asyncio]>=2.0",
     "aiosqlite>=0.20",
     "pyyaml>=6.0",
     "python-multipart>=0.0.9",
