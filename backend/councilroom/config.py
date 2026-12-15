@@ -102,7 +102,7 @@ class Config(BaseModel):
             "claude": ProviderConfig(model="claude-sonnet-5-5", effort="medium"),
             "codex": ProviderConfig(model="gpt-6.1-terra", effort="medium"),
             # agy encodes the effort tier in the model id.
-            "agy": ProviderConfig(model="gemini-4-argon-medium"),
+            "agy": ProviderConfig(model="gemini-4-neon-medium"),
         }
     )
 
