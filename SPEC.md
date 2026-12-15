@@ -346,12 +346,14 @@ class AgentResponse:
     model: str | None = None
     attachment_supported: bool = True
     session_id: str | None = None
+    unknown_model: bool = False   # the CLI rejected the --model it was given
 
 
 class Agent(ABC):
     name: str = ""
     label: str = ""
     executable: str = ""
+    unknown_model_marker: str = ""   # what the CLI prints for an unknown --model
 
     def __init__(self, model: str | None = None, effort: str | None = None, timeout: float = 300):
         ...
@@ -370,8 +372,15 @@ class Agent(ABC):
     async def account(self) -> str | None: ...            # signed-in identity/plan, never secrets
 
     # execution
+    async def ask(                                        # what callers use; wraps _ask
+        self,
+        prompt: str,
+        attachments: list[Attachment],
+        session_id: str | None = None,
+    ) -> AgentResponse: ...
+
     @abstractmethod
-    async def ask(
+    async def _ask(                                       # one CLI run, per adapter
         self,
         prompt: str,
         attachments: list[Attachment],
@@ -379,6 +388,10 @@ class Agent(ABC):
     ) -> AgentResponse:
         ...
 ```
+
+Callers use `ask()`; adapters implement `_ask()`. When a run fails and the CLI's output contains
+`unknown_model_marker`, `ask()` logs a warning, clears `model` and runs `_ask()` once more without
+`--model`, so the CLI answers with its own default (recorded as the response's model).
 
 Shared, non-abstract helpers live on the base class: `compose_prompt()` (inlines small text
 attachments, references the rest by absolute path) and `_response()` (turns a `CliResult` into an
