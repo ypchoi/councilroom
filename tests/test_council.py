@@ -38,7 +38,7 @@ class StubAgent(Agent):
     async def version(self) -> str | None:
         return "0.0-stub"
 
-    async def ask(self, prompt: str, attachments, session_id: str | None = None) -> AgentResponse:
+    async def _ask(self, prompt: str, attachments, session_id: str | None = None) -> AgentResponse:
         CALLS.append({"provider": self.name, "prompt": prompt, "session_id": session_id})
         if self.fails or (self.session_expired and session_id):
             return AgentResponse(self.name, "", 5, False, error="stub failure", session_id=session_id)
@@ -567,3 +567,26 @@ async def test_a_reset_puts_back_the_defaults_but_not_the_keys(client):
 async def _attachment_path(attachment_id: str) -> str:
     async with db.session() as s:
         return (await s.get(db.Attachment, attachment_id)).stored_path
+
+
+async def test_unknown_model_falls_back_to_the_cli_default(monkeypatch):
+    from councilroom.agents import agy
+    from councilroom.agents.base import CliResult
+
+    calls: list[list[str]] = []
+
+    async def fake_run_cli(argv, **_):
+        calls.append(argv)
+        if "--model" in argv:
+            return CliResult(1, "", "error: model gone is not recognized as a known model")
+        return CliResult(0, json.dumps({"response": "hi", "conversation_id": "c1"}), "")
+
+    async def cli_default(self):
+        return "Gemini 4 Carbon (High)"
+
+    monkeypatch.setattr(agy, "run_cli", fake_run_cli)
+    monkeypatch.setattr(agy.AgyAgent, "default_model", cli_default)
+    resp = await agy.AgyAgent(model="gone").ask("q", [])
+    assert resp.success and resp.content == "hi"
+    assert resp.model == "Gemini 4 Carbon (High)"
+    assert len(calls) == 2 and "--model" not in calls[1]

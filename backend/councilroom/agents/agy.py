@@ -13,6 +13,7 @@ class AgyAgent(Agent):
     name = "agy"
     label = "Antigravity"
     executable = "agy"
+    unknown_model_marker = "is not recognized as a known model"
 
     async def check_authenticated(self) -> bool:
         # `agy models` needs a valid session to fetch the model list.
@@ -41,7 +42,7 @@ class AgyAgent(Agent):
                 models.append(ident)
         return models
 
-    async def ask(
+    async def _ask(
         self, prompt: str, attachments: list[Attachment], session_id: str | None = None
     ) -> AgentResponse:
         # agy has no image input of its own: shown a picture it reaches for Bash and

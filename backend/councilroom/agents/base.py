@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import shutil
 import signal
@@ -13,6 +14,8 @@ from pathlib import Path
 
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024
 MAX_INLINE_TEXT_BYTES = 100 * 1024
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -33,6 +36,7 @@ class AgentResponse:
     model: str | None = None
     attachment_supported: bool = True
     session_id: str | None = None
+    unknown_model: bool = False  # the CLI rejected the --model it was given
 
 
 @dataclass
@@ -88,6 +92,8 @@ class Agent(ABC):
     name: str = ""
     label: str = ""
     executable: str = ""
+    # What the CLI prints when it does not know the --model it was given.
+    unknown_model_marker: str = ""
 
     def __init__(self, model: str | None = None, effort: str | None = None, timeout: float = 300):
         self.model = model
@@ -119,8 +125,22 @@ class Agent(ABC):
         return None
 
     # --- execution ---------------------------------------------------------
-    @abstractmethod
     async def ask(
+        self, prompt: str, attachments: list[Attachment], session_id: str | None = None
+    ) -> AgentResponse:
+        """Answer a prompt. A model the CLI does not know (retired, renamed, mistyped
+        in config.yaml) falls back to the CLI's own default rather than failing."""
+        resp = await self._ask(prompt, attachments, session_id)
+        if resp.unknown_model and self.model:
+            # ponytail: retried on every turn while config.yaml names a bad model
+            log.warning("%s does not know model %r; using its default", self.name, self.model)
+            self.model = None
+            resp = await self._ask(prompt, attachments, session_id)
+            resp.model = resp.model or await self.default_model()
+        return resp
+
+    @abstractmethod
+    async def _ask(
         self, prompt: str, attachments: list[Attachment], session_id: str | None = None
     ) -> AgentResponse:
         """Answer a prompt, resuming `session_id` when the CLI supports it."""
@@ -167,9 +187,11 @@ class Agent(ABC):
             # An adapter that understood the failure passes it in; raw stdout is
             # the last resort, and for a JSON CLI it is a wall of envelope.
             message = (error or result.stderr or result.stdout or "empty response").strip()[:2000]
+            marker = self.unknown_model_marker
             return AgentResponse(
                 self.name, "", duration, False, error=message, exit_code=result.exit_code,
                 model=self.model, attachment_supported=attachment_supported, session_id=session_id,
+                unknown_model=bool(marker) and marker in result.stdout + result.stderr,
             )
         return AgentResponse(
             self.name, content.strip(), duration, True, exit_code=result.exit_code,

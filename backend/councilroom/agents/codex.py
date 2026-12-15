@@ -16,6 +16,7 @@ class CodexAgent(Agent):
     name = "codex"
     label = "ChatGPT"  # the CLI is `codex`; the subscription users recognise is ChatGPT
     executable = "codex"
+    unknown_model_marker = "model is not supported"
 
     async def check_authenticated(self) -> bool:
         result = await run_cli([self.executable, "login", "status"], timeout=30)
@@ -41,7 +42,7 @@ class CodexAgent(Agent):
         result = await run_cli([self.executable, "--version"], timeout=30)
         return result.stdout.strip() or None if result.exit_code == 0 else None
 
-    async def ask(
+    async def _ask(
         self, prompt: str, attachments: list[Attachment], session_id: str | None = None
     ) -> AgentResponse:
         images = [a for a in attachments if a.mime_type in IMAGE_TYPES]

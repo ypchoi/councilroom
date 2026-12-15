@@ -34,6 +34,7 @@ class ClaudeAgent(Agent):
     name = "claude"
     label = "Claude"
     executable = "claude"
+    unknown_model_marker = "unrecognized_model"
 
     async def check_authenticated(self) -> bool:
         result = await run_cli([self.executable, "auth", "status"], timeout=30)
@@ -70,7 +71,7 @@ class ClaudeAgent(Agent):
         # The CLI has no list command; these are the aliases it documents for --model.
         return ["fable", "opus", "sonnet", "haiku"]
 
-    async def ask(
+    async def _ask(
         self, prompt: str, attachments: list[Attachment], session_id: str | None = None
     ) -> AgentResponse:
         # Granted here rather than left to whatever this machine's own settings
